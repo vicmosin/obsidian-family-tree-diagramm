@@ -31,7 +31,7 @@ test("templates keep user properties and body, merging all four known relationsh
 		birth_date: "1900-01-02", occupation: "Teacher", custom: { research: "pending" },
 		child_of: ["[[Another parent]]", "[[Parent]]"], parent_of: ["[[Child]] ?"],
 		married_to: ["[[Spouse]]"], siblings: ["[[Sibling]] ?"],
-		tags: ["research", "family-tree"], type: ["biography", "family-tree"],
+		tags: ["research"], type: "biography",
 	});
 	assert.ok(result.endsWith("# Jane Smith\n\n## My sections\n"));
 	assert.equal(template.includes("# {{title}}"), true, "source template remains untouched");
@@ -46,7 +46,7 @@ test("configured property names and person markers are respected", () => {
 	assert.deepEqual(fm.parents, ["[[Parent]]"]);
 	assert.equal(fm.child_of, undefined);
 	assert.equal(fm.type, "relative");
-	assert.deepEqual(fm.tags, ["#people", "research"]);
+	assert.equal(fm.tags, "#people research");
 });
 
 test("existing relation aliases resolving to the same file are not duplicated", () => {
@@ -65,9 +65,28 @@ test("body-only and empty templates work without adding built-in sections or bla
 	const graph = new FamilyGraph();
 	for (const body of ["", "# {{title}}\nPersonal sections\n"]) {
 		const result = renderPersonTemplate(body, person, graph, settings());
-		assert.deepEqual(properties(result), { type: "family-tree", tags: ["family-tree"] });
+		assert.equal(result, body.replace("{{title}}", person.fullName));
 		assert.ok(result.endsWith(body.replace("{{title}}", person.fullName)));
 		assert.equal(result.includes("Biography"), false);
+	}
+});
+
+test("custom templates preserve absent, empty and custom type and tag properties", () => {
+	for (const markers of [
+		{},
+		{ type: null, tags: [] },
+		{ type: ["biography", "research"], tags: ["personal", "#sources"] },
+		{ type: "biography", tags: "personal, sources" },
+	]) {
+		const source = `---\n${Object.entries(markers).map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join("\n")}\noccupation: Teacher\n---\n# {{title}}`;
+		const result = renderPersonTemplate(source, person, family(), settings());
+		const fm = properties(result);
+		for (const key of ["type", "tags"]) {
+			assert.equal(Object.hasOwn(fm, key), Object.hasOwn(markers, key));
+			assert.deepEqual(fm[key], (markers as Record<string, unknown>)[key]);
+		}
+		assert.equal(fm.occupation, "Teacher");
+		assert.deepEqual(fm.child_of, ["[[Parent]]"]);
 	}
 });
 
@@ -109,6 +128,8 @@ test("person notes use the default, literal or parametrized folder", async () =>
 		const file = app.files.get(expected) as TFile;
 		assert.ok(file, expected);
 		assert.ok(file.content.includes("## Biography"), "built-in template is preserved");
+		assert.equal(properties(file.content).type, "family-tree");
+		assert.deepEqual(properties(file.content).tags, ["#family-tree"]);
 		assert.deepEqual(properties(file.content).parent_of, ["[[Child]] ?"]);
 		const folder = expected.slice(0, expected.lastIndexOf("/"));
 		if (expected.includes("/")) assert.ok(app.files.get(folder) instanceof TFolder);
@@ -132,6 +153,8 @@ test("creation reads a fresh vault template, merges relationships, and never mod
 	assert.equal(result.status, "created");
 	const file = app.files.get("People/Jane Smith/Jane Smith.md") as TFile;
 	assert.equal(properties(file.content).occupation, "Teacher");
+	assert.equal(Object.hasOwn(properties(file.content), "type"), false);
+	assert.equal(Object.hasOwn(properties(file.content), "tags"), false);
 	assert.deepEqual(properties(file.content).child_of, ["[[Parent]]"]);
 	assert.ok(file.content.endsWith("# Jane Smith\n## Research"));
 	assert.ok(template.content.includes("{{title}}"));

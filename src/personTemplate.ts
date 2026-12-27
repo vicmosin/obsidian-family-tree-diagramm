@@ -2,7 +2,7 @@ import { parseYaml, stringifyYaml } from "obsidian";
 import { extractRelLinks, FamilyGraph, Person, RELATION_FIELDS } from "./model";
 import type { FamilyTreeSettings } from "./settings";
 
-type TemplateSettings = Pick<FamilyTreeSettings, "fields" | "typeValue" | "tag">;
+type TemplateSettings = Pick<FamilyTreeSettings, "fields">;
 
 const asList = (value: unknown): unknown[] => value == null || value === "" ? [] : Array.isArray(value) ? (value as unknown[]).slice() : [value];
 
@@ -63,14 +63,6 @@ export function renderPersonTemplate(
 		properties[key] = values;
 	}
 
-	// Keep the user's other type values, while ensuring this note remains a person in the diagram.
-	const type = settings.typeValue || "family-tree";
-	const types = asList(properties.type);
-	if (!types.includes(type)) types.push(type);
-	properties.type = types.length === 1 ? types[0] : types;
-	const tag = settings.tag || "family-tree";
-	const tags = typeof properties.tags === "string" ? properties.tags.split(/[\s,]+/).filter(Boolean) : asList(properties.tags);
-	if (!tags.some((v) => typeof v === "string" && v.replace(/^#/, "").toLowerCase() === tag.toLowerCase())) tags.push(tag);
-	properties.tags = tags;
+	if (!Object.keys(properties).length) return body;
 	return `---\n${stringifyYaml(properties)}---\n${body}`;
 }
