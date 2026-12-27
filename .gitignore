@@ -3,3 +3,4 @@ main.js
 *.map
 .test/
 dist/
+/data.json

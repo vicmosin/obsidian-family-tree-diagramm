@@ -1,4 +1,4 @@
-import { CachedMetadata, debounce, getAllTags, Menu, normalizePath, Notice, parseFrontMatterAliases, Plugin, TFile } from "obsidian";
+import { CachedMetadata, debounce, getAllTags, Menu, Notice, parseFrontMatterAliases, Plugin, TFile } from "obsidian";
 import { DEFAULT_LAYOUT, LayoutOptions } from "./layout";
 import { ReverseFix } from "./check";
 import { CheckModal } from "./checkModal";
@@ -7,7 +7,8 @@ import { isDefaultEvents, lang, setLanguage, t } from "./i18n";
 import { GeocodeModal } from "./geocodeModal";
 import { collectPlaces, Coords, isPlaceFrontmatter, parseLocation, Place, PlaceIndex, PlaceNote } from "./places";
 import { noteName, referencedNames } from "./watch";
-import { migratePlaceCache, newNoteFolder, savePlaceCoords } from "./placeNotes";
+import { migratePlaceCache, savePlaceCoords } from "./placeNotes";
+import { createPersonNote } from "./personNotes";
 import { buildGraph, extractLinks, FamilyGraph, Person, RawNote, RELATION_FIELDS } from "./model";
 import { RenderExtras, RendererCallbacks } from "./render";
 import { DEFAULT_SETTINGS, FamilyTreeSettings, FamilyTreeSettingTab } from "./settings";
@@ -431,45 +432,18 @@ export default class FamilyTreePlugin extends Plugin {
 		}
 	}
 
-	/** Creates a note for someone who is only referenced by a link, pre-filled with known relations */
+	/** Creates and opens a note for a person who is currently only referenced by a link. */
 	async createPerson(p: Person) {
-		const g = this.graph();
-		const f = this.settings.fields;
-		const link = (id: string, uncertain: boolean) => {
-			const other = g.persons.get(id)!;
-			return `"[[${other.ghost ? other.linktext : other.fullName}]]${uncertain ? " ?" : ""}"`;
-		};
-		const list = (ids: Set<string>, uncertain: (other: string) => boolean) =>
-			ids.size ? "\n" + [...ids].map((id) => `  - ${link(id, uncertain(id))}`).join("\n") : "";
-
-		const fm = [
-			"---",
-			`${f.birthDate}: `,
-			`${f.birthPlace}: `,
-			`${f.deathDate}: `,
-			`${f.childOf}:${list(g.get(g.parents, p.id), (o) => g.isUncertain("parent", o, p.id))}`,
-			`${f.parentOf}:${list(g.get(g.children, p.id), (o) => g.isUncertain("parent", p.id, o))}`,
-			`${f.marriedTo}:${list(g.get(g.spouses, p.id), (o) => g.isUncertain("spouse", p.id, o))}`,
-			`${f.siblings}:${list(g.get(g.siblings, p.id), (o) => g.isUncertain("sibling", p.id, o))}`,
-			"tags:",
-			`  - "#${this.settings.tag || "family-tree"}"`,
-			`type: ${this.settings.typeValue || "family-tree"}`,
-			"---",
-			"",
-			`# ${p.fullName}`,
-			"",
-			...t().newPerson.headings.flatMap((h) => [`## ${h}`, ""]),
-		].join("\n");
-
-		const name = (p.linktext ?? p.fullName).replace(/[\\/:*?"<>|]/g, "");
-		const folder = await newNoteFolder(this.app, this.settings.newPersonFolder);
-		const path = normalizePath(folder ? `${folder}/${name}.md` : `${name}.md`);
-		if (this.app.vault.getAbstractFileByPath(path)) {
-			new Notice(t().notices.exists(path));
-			return;
+		const result = await createPersonNote(this.app, p, this.graph(), this.settings);
+		if (result.status === "exists") new Notice(t().notices.exists(result.path));
+		else if (result.status === "template-error") {
+			console.error("Family tree: failed to load person template", result.error);
+			const tr = t().notices;
+			const reason = { missing: tr.templateMissing, "not-markdown": tr.templateNotMarkdown, read: tr.templateReadError, invalid: tr.templateInvalid }[result.reason];
+			new Notice(tr.templateError(this.settings.newPersonTemplate, reason));
+		} else {
+			await this.app.workspace.getLeaf("tab").openFile(result.file);
+			new Notice(t().notices.created(p.fullName));
 		}
-		const file = await this.app.vault.create(path, fm);
-		await this.app.workspace.getLeaf("tab").openFile(file);
-		new Notice(t().notices.created(p.fullName));
 	}
 }

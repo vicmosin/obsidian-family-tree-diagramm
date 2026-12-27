@@ -1,3 +1,8 @@
+import { parse, stringify } from "yaml";
+
+export const parseYaml = parse;
+export const stringifyYaml = stringify;
+
 // Just enough of Obsidian's settings API to exercise src/settings.ts in Node
 export let apiVersionOk = false;
 export function setApiVersionOk(v: boolean) {
@@ -90,12 +95,22 @@ export class PluginSettingTab {
 }
 export class App {}
 
+export class AbstractInputSuggest<T> {
+	constructor(public app: unknown, private input: { value: string }) {}
+	setValue(value: string) { this.input.value = value; }
+	close() {}
+}
+
 // Minimal vault for src/placeNotes.ts
 export class TFile {
 	frontmatter: Record<string, unknown> = {};
+	content = "";
 	constructor(public path: string) {}
 	get basename() {
 		return this.path.split("/").pop()!.replace(/\.md$/, "");
+	}
+	get extension() {
+		return this.path.split(".").pop();
 	}
 }
 export class TFolder {
@@ -110,17 +125,25 @@ export function mockApp(defaultFolder: string) {
 	const app = {
 		files,
 		vault: {
+			getMarkdownFiles: () => [...files.values()].filter((f): f is TFile => f instanceof TFile && f.extension === "md"),
 			getFileByPath: (p: string) => {
 				const f = files.get(p);
 				return f instanceof TFile ? f : null;
 			},
 			getAbstractFileByPath: (p: string) => files.get(p) ?? null,
 			createFolder: async (p: string) => void files.set(p, new TFolder(p)),
-			create: async (p: string) => {
+			read: async (file: TFile) => file.content,
+			create: async (p: string, content = "") => {
+				if (files.has(p)) throw new Error("File already exists");
 				const f = new TFile(p);
+				f.content = content;
 				files.set(p, f);
 				return f;
 			},
+		},
+		metadataCache: {
+			fileToLinktext: (file: TFile) => file.basename,
+			getFirstLinkpathDest: (link: string) => [...files.values()].find((f) => f instanceof TFile && (f.path === link || f.path === `${link}.md` || f.basename === link)) ?? null,
 		},
 		fileManager: {
 			getNewFileParent: () => new TFolder(defaultFolder),

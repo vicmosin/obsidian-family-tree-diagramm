@@ -30,6 +30,11 @@ const en = {
 		relativeTo: (name: string) => `Relationships are now shown relative to ${name}`,
 		exists: (path: string) => `${path} already exists`,
 		created: (name: string) => `Created ${name}`,
+		templateError: (path: string, reason: string) => `Could not use template ${path}: ${reason} No person note was created.`,
+		templateMissing: "No note was found at this vault path (with or without .md). Select an existing template note in settings.",
+		templateNotMarkdown: "The selected template must be a Markdown note.",
+		templateReadError: "The template note could not be read.",
+		templateInvalid: "The template's YAML properties could not be processed. Check its frontmatter.",
 		moved: (moved: number, left: number) =>
 			`Moved ${n(moved, "# place", "# places")} into notes.` +
 			(left ? ` ${n(left, "# remembered place isn't", "# remembered places aren't")} mentioned in any person note and stayed in plugin data.` : ""),
@@ -177,7 +182,9 @@ const en = {
 		depth: "Default focus depth",
 		depthDesc: "Generations up and down shown in focus mode.",
 		personFolder: "Folder for new people",
-		personFolderDesc: "Where notes are created when you click a person that has no note yet. Empty = Obsidian's default location for new notes.",
+		personTemplate: "Template for new people",
+		personTemplateDesc: "Search for a Markdown template in your vault, or enter its path (.md is optional). Keeps your properties and adds known relationships. Optional: {{title}} inserts the person's name. Empty = built-in template.",
+		personFolderDesc: "Vault folder for new person notes. Example: People/{{fullName}} creates People/Jane Smith/Jane Smith.md. Includes parenthesized surnames; unsafe filename characters are removed. {{name}} is also accepted. Empty = Obsidian's default location for new notes.",
 	},
 	defaultEvents: [
 		"1914-1918 World War I",

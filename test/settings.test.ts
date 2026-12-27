@@ -46,11 +46,20 @@ test("definitions: every control key reads a real setting", () => {
 		["Language", "Relationship labels", "Timeline", "Map", "Which notes are people", "Property names", "Diagram"]
 	);
 	const keys = items(tab).flatMap((d) => ("control" in d && d.control ? [d.control.key] : []));
-	assert.equal(keys.length, 22, "the 20 controls of 1.0.x, the place notes folder and the interface language");
+	assert.equal(keys.length, 23, "includes a person template");
 	for (const k of keys) assert.notEqual(tab.getControlValue(k), undefined, k);
 	assert.equal(tab.getControlValue("fields.parentOf"), "parent_of");
 	const me = items(tab).find((d) => d.name === "Me")!;
 	assert.ok("control" in me && me.control?.type === "dropdown" && me.control.options["Family/George Miller.md"] === "George Miller");
+	const folder = items(tab).find((d) => d.name === "Folder for new people")!;
+	assert.ok(folder.desc?.includes("People/{{fullName}}"));
+	assert.ok("control" in folder && folder.control?.type === "text" && folder.control.placeholder === "People/{{fullName}}");
+	const template = items(tab).find((d) => d.name === "Template for new people")!;
+	assert.ok("control" in template && template.control?.type === "file", "template setting uses Obsidian's vault file search");
+	if ("control" in template && template.control?.type === "file") {
+		assert.equal(template.control.filter?.({ extension: "md" } as never), true);
+		assert.equal(template.control.filter?.({ extension: "png" } as never), false);
+	}
 });
 
 test("setControlValue normalises input and saves", async () => {
@@ -91,6 +100,12 @@ test("Obsidian < 1.13: display() draws the same settings with the classic API", 
 	assert.equal(plugin.settings.tag, "people");
 	row("Folder for place notes").onChange!(" Geo/Places ");
 	assert.equal(plugin.settings.placeFolder, "Geo/Places");
+	row("Template for new people").onChange!(" Templates/Person.md ");
+	assert.equal(plugin.settings.newPersonTemplate, "Templates/Person.md");
+	row("Folder for new people").onChange!(" /People/{{name}} ");
+	assert.equal(plugin.settings.newPersonFolder, "/People/{{name}}");
+	assert.equal(tab.getControlValue("newPersonTemplate"), "Templates/Person.md");
+	assert.equal(tab.getControlValue("newPersonFolder"), "/People/{{name}}");
 
 	row("Find coordinates").onClick!();
 	assert.equal(geocodes(), 1);

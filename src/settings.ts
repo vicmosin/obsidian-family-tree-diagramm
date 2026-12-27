@@ -5,6 +5,7 @@ import en from "./i18n/en";
 import { LANGUAGES, LangSetting, t } from "./i18n";
 import { Coords } from "./places";
 import { DEFAULT_FIELDS, FieldNames } from "./model";
+import { MarkdownNoteSuggest } from "./noteSuggest";
 
 export interface FamilyTreeSettings {
 	/** Notes whose `type` frontmatter equals this are people */
@@ -15,7 +16,10 @@ export interface FamilyTreeSettings {
 	photoField: string;
 	inferSpouseParent: boolean;
 	defaultDepth: number;
+	/** Vault-relative folder pattern; {{fullName}} inserts the sanitized complete note name. */
 	newPersonFolder: string;
+	/** Vault-relative Markdown template path; empty uses the built-in person note. */
+	newPersonTemplate: string;
 	/** Path of the note that represents the vault owner; relationship labels are relative to it */
 	me: string;
 	/** Language of menus, settings and messages; "auto" follows Obsidian */
@@ -41,6 +45,7 @@ export const DEFAULT_SETTINGS: FamilyTreeSettings = {
 	inferSpouseParent: true,
 	defaultDepth: 3,
 	newPersonFolder: "",
+	newPersonTemplate: "",
 	me: "",
 	language: "auto",
 	labelLanguage: "auto",
@@ -61,6 +66,7 @@ type Group = SettingDefinitionGroup;
 export class FamilyTreeSettingTab extends PluginSettingTab {
 	/** Button labels for action rows, used when drawing them with the classic API */
 	private buttonText = new Map<string, string>();
+	private templateSuggest?: MarkdownNoteSuggest;
 
 	constructor(app: App, private plugin: FamilyTreePlugin) {
 		super(app, plugin);
@@ -150,7 +156,8 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
 				items: [
 					{ name: tr.inferParent, desc: tr.inferParentDesc, control: { type: "toggle", key: "inferSpouseParent" } },
 					{ name: tr.depth, desc: tr.depthDesc, control: { type: "slider", key: "defaultDepth", min: 1, max: 8, step: 1 } },
-					{ name: tr.personFolder, desc: tr.personFolderDesc, control: { type: "text", key: "newPersonFolder" } },
+					{ name: tr.personFolder, desc: tr.personFolderDesc, control: { type: "text", key: "newPersonFolder", placeholder: "People/{{fullName}}" } },
+					{ name: tr.personTemplate, desc: tr.personTemplateDesc, control: { type: "file", key: "newPersonTemplate", placeholder: "Templates/Person.md", filter: (file) => file.extension === "md" } },
 				],
 			},
 		];
@@ -171,7 +178,7 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
 			const field = key.slice(7) as keyof FieldNames;
 			s.fields[field] = text || DEFAULT_FIELDS[field];
 		} else if (key === "tag") s.tag = text.replace(/^#/, "").trim();
-		else if (key === "typeValue" || key === "photoField" || key === "newPersonFolder" || key === "placeFolder" || key === "me") s[key] = text;
+		else if (key === "typeValue" || key === "photoField" || key === "newPersonFolder" || key === "newPersonTemplate" || key === "placeFolder" || key === "me") s[key] = text;
 		else if (key === "language" || key === "labelLanguage") {
 			s[key] = value === "en" || value === "de" || value === "ru" ? value : "auto";
 			if (key === "language") {
@@ -192,6 +199,11 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
 		this.renderLegacy();
 	}
 
+	hide(): void {
+		this.templateSuggest?.close();
+		this.templateSuggest = undefined;
+	}
+
 	/** Applies a change made by an action and redraws, since it can alter other rows */
 	private async change(apply: () => void) {
 		apply();
@@ -207,6 +219,7 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
 	}
 
 	private renderLegacy() {
+		this.hide();
 		const { containerEl } = this;
 		containerEl.empty();
 		for (const item of this.getSettingDefinitions()) {
@@ -235,6 +248,15 @@ export class FamilyTreeSettingTab extends PluginSettingTab {
 		const value = this.getControlValue(c.key);
 		const str = typeof value === "string" ? value : "";
 		if (c.type === "text") setting.addText((t) => t.setPlaceholder(c.placeholder ?? "").setValue(str).onChange(set));
+		else if (c.type === "file") {
+			setting.addText((text) => {
+				text.setPlaceholder(c.placeholder ?? "").setValue(str).onChange(set);
+				this.templateSuggest = new MarkdownNoteSuggest(this.app, text.inputEl, (path) => {
+					text.setValue(path);
+					set(path);
+				});
+			});
+		}
 		else if (c.type === "textarea") {
 			setting.addTextArea((t) => {
 				t.setValue(str).onChange(set);

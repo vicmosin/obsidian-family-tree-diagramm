@@ -30,6 +30,11 @@ const de: Strings = {
 		relativeTo: (name) => `Verwandtschaft wird jetzt aus Sicht von ${name} angezeigt`,
 		exists: (path) => `${path} existiert bereits`,
 		created: (name) => `${name} erstellt`,
+		templateError: (path, reason) => `Vorlage ${path} konnte nicht verwendet werden: ${reason} Es wurde keine Personennotiz erstellt.`,
+		templateMissing: "Unter diesem Vault-Pfad wurde keine Notiz gefunden (mit oder ohne .md). Wähle eine vorhandene Vorlage in den Einstellungen.",
+		templateNotMarkdown: "Die Vorlage muss eine Markdown-Notiz sein.",
+		templateReadError: "Die Vorlage konnte nicht gelesen werden.",
+		templateInvalid: "Die YAML-Eigenschaften der Vorlage konnten nicht verarbeitet werden. Prüfe das Frontmatter.",
 		moved: (moved, left) =>
 			`${n(moved, "# Ort", "# Orte")} in Notizen übertragen.` +
 			(left
@@ -177,7 +182,9 @@ const de: Strings = {
 		depth: "Standard-Fokustiefe",
 		depthDesc: "Im Fokusmodus angezeigte Generationen nach oben und unten.",
 		personFolder: "Ordner für neue Personen",
-		personFolderDesc: "Hier werden Notizen angelegt, wenn du auf eine Person ohne Notiz klickst. Leer = Standardordner von Obsidian für neue Notizen.",
+		personTemplate: "Vorlage für neue Personen",
+		personTemplateDesc: "Suche eine Markdown-Vorlage im Vault oder gib ihren Pfad ein (.md ist optional). Behält deine Eigenschaften und ergänzt bekannte Beziehungen. Optional: {{title}} fügt den Namen ein. Leer = integrierte Vorlage.",
+		personFolderDesc: "Vault-Ordner für neue Personennotizen. Beispiel: Personen/{{fullName}} erstellt Personen/Jane Smith/Jane Smith.md. Namen in Klammern bleiben erhalten; ungültige Dateinamenzeichen werden entfernt. {{name}} wird ebenfalls akzeptiert. Leer = Standardordner von Obsidian für neue Notizen.",
 	},
 	defaultEvents: [
 		"1914-1918 Erster Weltkrieg",
