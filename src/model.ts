@@ -307,16 +307,19 @@ export function stripLinks(text?: string): string | undefined {
 /**
  * @param notes   person notes to start from (e.g. all notes with type: family-tree)
  * @param resolve resolves a link from a note to another note (null when the target doesn't exist)
+ * @param excludedIds note paths to omit even when marked as people or linked as relatives
  */
 export function buildGraph(
 	notes: RawNote[],
 	resolve: (linktext: string, fromId: string) => RawNote | null,
-	fields: FieldNames = DEFAULT_FIELDS
+	fields: FieldNames = DEFAULT_FIELDS,
+	excludedIds: ReadonlySet<string> = new Set()
 ): FamilyGraph {
 	const g = new FamilyGraph();
 	const queue: RawNote[] = [];
 
-	const ensure = (note: RawNote): string => {
+	const ensure = (note: RawNote): string | undefined => {
+		if (excludedIds.has(note.id)) return undefined;
 		if (!g.persons.has(note.id)) {
 			const fm = note.frontmatter ?? {};
 			const { name, altNames } = parseName(note.basename);
@@ -344,7 +347,7 @@ export function buildGraph(
 		return note.id;
 	};
 
-	const ensureLink = (linktext: string, fromId: string): string => {
+	const ensureLink = (linktext: string, fromId: string): string | undefined => {
 		const target = resolve(linktext, fromId);
 		if (target) return ensure(target);
 		const id = "ghost:" + linktext.toLowerCase();
@@ -373,7 +376,7 @@ export function buildGraph(
 		for (const field of RELATION_FIELDS) {
 			for (const { link, uncertain } of extractRelLinks(fm[fields[field]])) {
 				const other = ensureLink(link, me);
-				if (other === me) continue;
+				if (other === undefined || other === me) continue;
 				g.declarations.push({ from: me, field, to: other, uncertain });
 				if (field === "parentOf") g.addParent(me, other, uncertain);
 				else if (field === "childOf") g.addParent(other, me, uncertain);

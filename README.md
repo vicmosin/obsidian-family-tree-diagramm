@@ -31,6 +31,42 @@ photo: "[[george.jpg]]"  # optional, otherwise the first image embedded in the n
 
 All property names are configurable in settings.
 
+### Templates and folders for new person notes
+
+To use your own Markdown template when clicking a person without a note, open **Settings → Family Tree Diagram → Diagram → Template for new people** and search for a note in your vault. Selecting a suggestion saves its full path. You can also enter a vault-relative path, such as `Templates/Person.md` or `Templates/Person` (`.md` is optional). Leave it empty to keep the built-in layout.
+
+The selected template file is excluded from the tree, even if it contains the person type or tag, or a relationship links to it.
+
+Your template defines the properties and sections. Known parents, children, spouses and siblings are merged into the configured relationship properties, retaining uncertain links (`?`) and any relationships already in the template. Properties receiving known relationships become lists. Other property values are retained, including `type` and `tags` exactly as supplied. No type or tag is added to custom templates. Body-only templates stay body-only when there are no known relationships to add. The built-in layout still includes the configured person type and tag. YAML is re-serialized in the created note, so YAML comments and formatting are not retained. The template file itself is never changed. If it is missing or its YAML is invalid, a message is shown and no note is created.
+
+For example, a template can contain:
+
+```markdown
+---
+aliases: []
+birth_date:
+occupation:
+research_status: pending
+---
+# {{title}}
+
+## Biography
+
+## Sources
+```
+
+`{{title}}` optionally inserts the person's full name in the body and string property values. Quote it when using it in YAML, for example `name: "{{title}}"`. Templates are plain Markdown; Templates date/time expressions and Templater scripts are not evaluated.
+
+**Folder for new people** accepts a vault-relative folder pattern. Use `{{fullName}}` for the complete note name, including parenthesized maiden/previous surnames, with unsafe filename characters removed:
+
+| Folder setting | Created note |
+| --- | --- |
+| `People` | `People/Jane Smith.md` |
+| `People/{{fullName}}` | `People/Jane Smith/Jane Smith.md` |
+| `People/{{fullName}}/Notes` | `People/Jane Smith/Notes/Jane Smith.md` |
+
+A leading `/` also refers to the vault root, so `/People/{{fullName}}` works. Leave the setting empty to use Obsidian's default new-note location. Folder patterns work with both custom and built-in templates. `{{name}}` is accepted as an alias for `{{fullName}}`. Both use the same filename as the created note. This follows the person model's `fullName` convention; its separate `name` field omits parenthesized surnames. Other note properties are not expanded in folder settings. This affects newly created notes; existing notes are not moved or overwritten.
+
 ### Uncertain links and approximate dates
 
 Put a `?` (or "maybe", "possibly", "возможно", "предположительно"…) next to a link to mark it as unconfirmed. It's drawn dashed with a **?**, and isn't used to guess the second parent:

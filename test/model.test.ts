@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildGraph, extractLinks, focusSet, guessGender, parseName } from "../src/model";
+import { buildGraph, DEFAULT_FIELDS, extractLinks, focusSet, guessGender, parseName, RawNote } from "../src/model";
 import { buildFamilies, computeLayout } from "../src/layout";
 import { NOTES, resolver } from "./fixtures";
 
@@ -9,6 +9,30 @@ const N = "Family/Helen Miller (Clark).md";
 const S = "Family/Susan Turner (Baker, Miller).md";
 const T = "Family/Teresa Miller.md";
 const K = "Family/Nicholas Miller.md";
+
+const template: RawNote = {
+	id: "Templates/Person.md", basename: "Person",
+	frontmatter: { type: "family-tree", tags: ["family-tree"], parent_of: "[[Example child]]" },
+};
+
+test("excluded template notes are not people and do not introduce example relatives", () => {
+	const person: RawNote = { id: "People/Jane.md", basename: "Jane", frontmatter: { type: "family-tree" } };
+	const graph = buildGraph([template, person], resolver([template, person]), DEFAULT_FIELDS, new Set([template.id]));
+	assert.deepEqual([...graph.persons.keys()], ["People/Jane.md"]);
+	assert.deepEqual(graph.declarations, []);
+});
+
+test("relationships resolving to an excluded template are skipped without making ghost people", () => {
+	const person: RawNote = {
+		id: "People/Jane.md", basename: "Jane",
+		frontmatter: { child_of: ["[[Person|Template alias]]", "[[Missing parent]]", "[[Real parent]]"] },
+	};
+	const parent: RawNote = { id: "People/Real parent.md", basename: "Real parent", frontmatter: {} };
+	const graph = buildGraph([person], resolver([template, parent]), DEFAULT_FIELDS, new Set([template.id]));
+	assert.deepEqual([...graph.persons.keys()], ["People/Jane.md", "ghost:missing parent", "People/Real parent.md"]);
+	assert.deepEqual([...graph.get(graph.parents, person.id)], ["ghost:missing parent", "People/Real parent.md"]);
+	assert.equal(graph.declarations.length, 2);
+});
 
 test("extractLinks handles strings, lists, unquoted [[x]] and aliases", () => {
 	assert.deepEqual(extractLinks('"[[A]]"'), ["A"]);
