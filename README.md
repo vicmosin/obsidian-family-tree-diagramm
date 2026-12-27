@@ -35,6 +35,8 @@ All property names are configurable in settings.
 
 To use your own Markdown template when clicking a person without a note, open **Settings → Family Tree Diagram → Diagram → Template for new people** and search for a note in your vault. Selecting a suggestion saves its full path. You can also enter a vault-relative path, such as `Templates/Person.md` or `Templates/Person` (`.md` is optional). Leave it empty to keep the built-in layout.
 
+The selected template file is excluded from the tree, even if it contains the person type or tag, or a relationship links to it. Newly created notes still receive the configured person type and tag.
+
 Your template defines the properties and sections. Known parents, children, spouses and siblings are merged into the configured relationship properties, retaining uncertain links (`?`) and any relationships already in the template. Properties receiving known relationships become lists. Other property values are retained; the configured person type and tag are added if needed so the note appears in the diagram. YAML is re-serialized in the created note, so YAML comments and formatting are not retained. The template file itself is never changed. If it is missing or its YAML is invalid, a message is shown and no note is created.
 
 For example, a template can contain:

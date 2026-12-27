@@ -1,4 +1,4 @@
-import { CachedMetadata, debounce, getAllTags, Menu, Notice, parseFrontMatterAliases, Plugin, TFile } from "obsidian";
+import { CachedMetadata, debounce, getAllTags, Menu, normalizePath, Notice, parseFrontMatterAliases, Plugin, TFile } from "obsidian";
 import { DEFAULT_LAYOUT, LayoutOptions } from "./layout";
 import { ReverseFix } from "./check";
 import { CheckModal } from "./checkModal";
@@ -268,7 +268,12 @@ export default class FamilyTreePlugin extends Plugin {
 			const f = metadataCache.getFirstLinkpathDest(link, from);
 			return f instanceof TFile && f.extension === "md" ? toRaw(f) : null;
 		};
-		this.cached = buildGraph(notes, resolve, s.fields);
+		// Resolve exactly as note creation does, including paths entered without .md.
+		const templatePath = normalizePath(s.newPersonTemplate.trim());
+		const template = templatePath
+			? this.app.vault.getFileByPath(templatePath) ?? this.app.vault.getFileByPath(`${templatePath}.md`)
+			: null;
+		this.cached = buildGraph(notes, resolve, s.fields, new Set(template ? [template.path] : []));
 		return this.cached;
 	}
 
